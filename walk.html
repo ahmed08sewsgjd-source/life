@@ -533,15 +533,15 @@
     const torsoLen = h * (1 - B.legFrac - B.headFrac);
     const shoulderY = hipY - torsoLen;
     const headY = shoulderY - headR * 0.86;
-    const bodyW = h * (B.child ? 0.088 : 0.10);
-    const limb = h * (B.child ? 0.062 : 0.075);
+    const bodyW = h * (B.child ? 0.098 : 0.105);
+    const limb = h * (B.child ? 0.068 : 0.076);
     const swing = Math.sin(walk) * 0.26 + 0.11;
     const swing2 = Math.sin(walk + Math.PI) * 0.26 - 0.11;
     const skin = who === 'mother' ? shade(C.skin, 8) : C.skin;
     const shirt = who === 'mother' ? '#8e5f7a'
       : who === 'vendor' ? '#e6e2d4'
-      : B.child ? '#f0e3c8' : C.shirt;
-    const trouser = who === 'mother' ? '#4a3b4a' : B.child ? '#4b6b8a' : C.trouser;
+      : C.shirt;
+    const trouser = who === 'mother' ? '#4a3b4a' : B.child ? '#2f4256' : C.trouser;
 
     ctx.save(); ctx.translate(x, 0);
     // contact shadow, sun from the left so it falls to the right
@@ -566,7 +566,7 @@
     if (B.child) {
       // shorts over the hips
       ctx.fillStyle = trouser;
-      roundRect(-bodyW * 0.72, hipY - h * 0.012, bodyW * 1.44, h * 0.06, 3); ctx.fill();
+      roundRect(-bodyW * 0.66, hipY - h * 0.008, bodyW * 1.32, h * 0.048, 3); ctx.fill();
     }
     // neck
     ctx.fillStyle = shade(skin, -14);
@@ -711,7 +711,7 @@
       const dx = keys.left ? -speed : speed;
       player.x += dx;
       state.walked += Math.abs(dx);
-      if (state.walked > 420 && state.age < 60) { state.walked = 0; state.age += 1; }
+      if (state.walked > 1400 && state.age < 60) { state.walked = 0; state.age += 1; }
       player.face = keys.left ? -1 : 1;
       player.walk += 0.2;
     } else {
@@ -777,6 +777,8 @@
   resize();
   const mx = location.hash.match(/x=(\d+)/);
   if (mx) player.x = parseInt(mx[1], 10);
+  const ma = location.hash.match(/age=(\d+)/);
+  if (ma) state.age = parseInt(ma[1], 10);
   if (location.hash.indexOf('walk') >= 0) { keys.right = true; }
   frame();
 })();
