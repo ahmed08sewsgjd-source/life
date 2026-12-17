@@ -31,14 +31,46 @@
     background: rgba(201, 85, 63, 0.55); color: #fff8ea; font-size: 13px; opacity: 0.28;
     transition: opacity 0.15s, background 0.15s; }
   .talk.on { opacity: 1; background: rgba(201, 85, 63, 0.92); box-shadow: 0 0 0 6px rgba(201,85,63,0.18); }
+  .stats { position: fixed; top: 46px; right: 12px; display: flex; gap: 6px; direction: rtl; }
+  .stats span { background: rgba(255, 249, 236, 0.82); border: 1px solid rgba(120, 84, 50, 0.28);
+    border-radius: 8px; padding: 2px 7px; font-size: 11px; color: #3a2a1e; font-weight: 600; }
+  .scene { position: fixed; left: 10px; right: 10px; bottom: 8px; max-height: 44%; overflow: auto;
+    background: rgba(20, 14, 10, 0.9); border: 1px solid rgba(216, 163, 79, 0.42); border-radius: 16px;
+    padding: 8px 12px 10px; color: #f6ecda; direction: rtl; display: none;
+    box-shadow: 0 -8px 30px rgba(0,0,0,0.35); backdrop-filter: blur(4px); }
+  .scene.on { display: block; }
+  .scene .who { display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 12px; color: #d8a34f; margin-bottom: 6px; }
+  .scene .who b { font-size: 14px; color: #f3d9a8; }
+  .scene p { margin: 0 0 7px; font-size: 14px; line-height: 1.45; }
+  
+  .scene .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .scene .opts button:only-child { grid-column: 1 / -1; }
+  .scene button { width: 100%; min-height: 38px; border-radius: 11px; border: 1px solid rgba(255,236,200,0.25);
+    background: rgba(201, 85, 63, 0.85); color: #fff8ea; font-size: 13.5px; font-family: inherit;
+    padding: 4px 8px; }
+  .scene button.ghost { background: rgba(255, 246, 230, 0.1); }
+  .scene button:disabled { opacity: 0.42; }
+  .toast { position: fixed; top: 40%; inset-inline: 0; text-align: center; color: #fff8ea;
+    font-size: 18px; opacity: 0; transition: opacity 0.4s; pointer-events: none;
+    text-shadow: 0 2px 12px rgba(0,0,0,0.7); }
+  .toast.on { opacity: 1; }
+  .inscene .pad button, .inscene .talk, .inscene .prompt { display: none; }
 </style>
 </head>
 <body>
 <div id="game"><canvas id="c"></canvas></div>
-<div class="hud"><span id="age">٦ سنين</span><span id="money">٢ جنيه</span></div>
+<div class="hud"><span id="age">٦ سنين</span><span id="money">٢ جنيه</span><span id="time">يوم ١ · ٨ ص</span></div>
 <div class="prompt" id="prompt"></div>
 <div class="pad"><button id="left">◀</button><button id="right">▶</button></div>
+<div class="stats" id="stats"></div>
 <button class="talk" id="talk">اتكلم</button>
+<div class="scene" id="scene">
+  <div class="who"><b id="sceneName"></b><span id="scenePlace"></span></div>
+  <p id="sceneText"></p>
+  <div class="opts" id="sceneOpts"></div>
+</div>
+<div class="toast" id="toast"></div>
 <script>
 (() => {
   const canvas = document.getElementById('c');
@@ -47,7 +79,9 @@
 
   const WORLD = 3400;
   const player = { x: 520, face: 1, walk: 0, moving: false };
-  const state = { age: 6, money: 2, walked: 0 };
+  const state = { age: 6, money: 2, walked: 0, day: 1, hour: 8,
+    health: 70, edu: 10, family: 60, rep: 10, hasBike: false };
+  let scene = null;
   const keys = { left: false, right: false };
   let camX = 0;
 
@@ -695,6 +729,49 @@
     ctx.fillStyle = g; ctx.fillRect(0, H * 0.82, W, H * 0.18);
   }
 
+  function drawTree() {
+    const x = 1980 - camX;
+    if (x < -140 || x > W + 140) return;
+    const base = H * SHOP_BASE;
+    const grow = Math.max(0, state.age - 6);
+    const trunkH = 34 + grow * 7;
+    const crown = 18 + grow * 4.2;
+    ctx.save(); ctx.translate(x, base);
+    ctx.fillStyle = '#6b4a33';
+    ctx.fillRect(-3, -trunkH, 6, trunkH);
+    ctx.fillStyle = 'rgba(60,40,25,0.18)';
+    ctx.beginPath(); ctx.ellipse(10, 2, crown * 0.8, 5, 0, 0, Math.PI * 2); ctx.fill();
+    const green = seasonOf() === 2 ? '#5d6b4a' : seasonOf() === 1 ? '#8a8f4a' : '#5f7f4a';
+    ctx.fillStyle = green;
+    ctx.beginPath(); ctx.ellipse(0, -trunkH - crown * 0.5, crown, crown * 0.82, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.beginPath(); ctx.ellipse(-crown * 0.3, -trunkH - crown * 0.72, crown * 0.42, crown * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawSeasonTint() {
+    const t = seasonOf();
+    const tint = t === 0 ? 'rgba(255,196,110,0.10)'
+      : t === 1 ? 'rgba(196,132,60,0.14)'
+      : t === 2 ? 'rgba(90,120,160,0.18)'
+      : 'rgba(150,200,150,0.10)';
+    ctx.fillStyle = tint; ctx.fillRect(0, 0, W, H);
+    const h = state.hour;
+    const hourTint = h >= 17 && h < 19 ? 'rgba(240,150,70,0.16)'
+      : h >= 19 && h < 21 ? 'rgba(70,60,110,0.22)'
+      : h >= 21 ? 'rgba(30,40,80,0.34)' : null;
+    if (hourTint) { ctx.fillStyle = hourTint; ctx.fillRect(0, 0, W, H); }
+    if (t === 2) {
+      // winter: thin rain
+      ctx.strokeStyle = 'rgba(230,240,255,0.25)'; ctx.lineWidth = 1;
+      for (let i = 0; i < 40; i++) {
+        const rx = (i * 97 + (performance.now() / 6)) % W;
+        const ry = (i * 53 + (performance.now() / 3)) % (H * 0.8);
+        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 3, ry + 12); ctx.stroke();
+      }
+    }
+  }
+
   function nearest() {
     let best = null, bd = 1e9;
     for (const p of shops) {
@@ -704,9 +781,179 @@
     return best;
   }
 
+
+  // ---------------- time, money, scenes ----------------
+  const AR = (n) => String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
+  const clamp = (v) => Math.max(0, Math.min(100, v));
+  const seasonOf = () => Math.floor((state.day - 1) / 12) % 4; // 0 صيف 1 خريف 2 شتا 3 ربيع
+  let focusX = null;
+  let snapCam = false;
+  let toastTimer = null;
+
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('on'), 1700);
+  }
+
+  function advance(hours) {
+    state.hour += hours;
+    while (state.hour >= 23) { state.hour = 7 + (state.hour - 23); state.day += 1; }
+    const a = 6 + Math.floor((state.day - 1) / 12);
+    if (a > state.age) { state.age = Math.min(70, a); toast('سنة عدّت… بقى عنده ' + AR(state.age) + ' سنة'); }
+  }
+
+  function say(name, place, text, opts) { return { name, place, text, opts: opts || [] }; }
+  function ok(msg) { return say('', '', msg, [{ label: 'تمام', ghost: true }]); }
+
+  function show(spec) {
+    scene = spec;
+    document.body.classList.add('inscene');
+    document.getElementById('scene').classList.add('on');
+    document.getElementById('sceneName').textContent = spec.name || '';
+    document.getElementById('scenePlace').textContent = spec.place || '';
+    document.getElementById('sceneText').textContent = spec.text || '';
+    const box = document.getElementById('sceneOpts');
+    box.innerHTML = '';
+    for (const o of spec.opts) {
+      const b = document.createElement('button');
+      b.textContent = o.label;
+      if (o.ghost) b.className = 'ghost';
+      if (o.cost && state.money < o.cost) b.disabled = true;
+      b.addEventListener('click', () => {
+        if (o.cost) state.money -= o.cost;
+        const next = o.run ? o.run() : null;
+        if (next) show(next); else closeScene();
+      });
+      box.appendChild(b);
+    }
+  }
+
+  function closeScene() {
+    scene = null; focusX = null;
+    document.body.classList.remove('inscene');
+    document.getElementById('scene').classList.remove('on');
+  }
+
+  function openScene(t) {
+    focusX = t.x;
+    snapCam = true;
+    if (t.kind === 'npc') player.x = t.x + (player.x < t.x ? -56 : 56);
+    player.face = t.x >= player.x ? 1 : -1;
+    const spec = specFor(t);
+    if (spec) show(spec);
+  }
+
+  function specFor(t) {
+    const a = state.age, m = state.money;
+    const boy = a < 12;
+    if (t.kind === 'cart') {
+      return say('عم فتحي', 'عربية الطعمية', 'الزيت بيطشطش والطعمية لسه طالعة: "إيه يا واد، سخنة ولا سايبة؟"', [
+        { label: 'طعمية في عيشة (٢ جنيه)', cost: 2, run: () => { state.health = clamp(state.health + 8); advance(1);
+          return ok('خدت الطعمية في عيشة سخنة وقعدت تاكلها على الرصيف. ريحتها لفّت الشارع.'); } },
+        { label: 'فول وطعمية (٤ جنيه)', cost: 4, run: () => { state.health = clamp(state.health + 14); state.family = clamp(state.family + 2); advance(1);
+          return ok('أكلت لحد ما شبعت. عم فتحي قال: "كُل يا واد، إنت لسه بتكبر."'); } },
+        { label: 'أساعده على العربية (٣ جنيه)', run: () => { state.money += 3; state.health = clamp(state.health - 4); state.rep = clamp(state.rep + 3); advance(2);
+          return ok('شيلت الطبق ونضّفت العربية. عم فتحي حط في إيدك ٣ جنيه.'); } },
+        { label: 'أروح', ghost: true },
+      ]);
+    }
+    if (t.kind === 'kiosk') {
+      return say('عم صابر', 'الكشك', 'عم صابر شايل الراديو على ودنه: "إيه يا واد؟ عندي شغل ولا بتتمشى؟"', [
+        { label: 'أنزّل معاه الكراتين (٣ جنيه)', run: () => { state.money += 3; state.health = clamp(state.health - 3); state.rep = clamp(state.rep + 2); advance(2);
+          return ok('نزّلت الكراتين وانتظمت على الرف. عم صابر قال: "إيدك خفيفة، تعالى بكره."'); } },
+        { label: 'شيبسي (١ جنيه)', cost: 1, run: () => { state.health = clamp(state.health + 2); advance(1); return ok('فتحت الكيس وأنت ماشي، والملح لازق في إيدك.'); } },
+        { label: 'أسأله في شغل', run: () => ok(boy ? 'قال: "إنت لسه صغير، العب وذاكر، والشغل يجيلك لوحده."' : 'قال: "تعالى الصبح بدري، في تنزيل بضاعة، وأنا بدفع بالأيام."') },
+        { label: 'أمشي', ghost: true },
+      ]);
+    }
+    if (t.kind === 'npc' && t.who === 'friend') {
+      const line = boy ? 'يوسف جاي يجري: "تعالى نلعب في الشارع قبل ما الدنيا تضلم!"'
+        : a < 18 ? 'يوسف: "الامتحانات قرّبت، إنت ذاكرت حاجة؟"'
+        : 'يوسف: "بقالنا زمان ما قعدناش. الدنيا شغلتنا."';
+      return say('يوسف', 'الشارع', line, [
+        { label: 'نلعب كورة', run: () => { state.rep = clamp(state.rep + 4); state.health = clamp(state.health + 4); state.edu = clamp(state.edu - 1); advance(2);
+          return ok('لعبوا في الشارع لحد ما الشمس بقت حمرا. حد في العمارة نده عليكم من الشباك.'); } },
+        { label: 'نذاكر سوا', run: () => { state.edu = clamp(state.edu + 5); state.family = clamp(state.family + 1); advance(2);
+          return ok('قعدتوا على سلم العمارة بالكشكول. يوسف فهم المسألة قبلك وضحك عليك.'); } },
+        { label: 'أسلم وأمشي', ghost: true },
+      ]);
+    }
+    if (t.kind === 'npc' && t.who === 'mother') {
+      const line = boy ? 'أمك واقفة على الباب بإيدها طبق: "إنت فين يا واد؟ الأكل برد."'
+        : 'أمك: "قعدت بره كتير. ادخل شوف أخواتك."';
+      return say('أمك', 'باب البيت', line, [
+        { label: 'أساعدها في البيت', run: () => { state.family = clamp(state.family + 5); state.money += 2; advance(2);
+          return ok('شيلت الغسيل ومسحت الأرض. أمك حطت في جيبك ٢ جنيه وقالت: "ربنا يخليك ليا."'); } },
+        { label: 'أطلب فلوس', run: () => {
+          if (state.family < 30) return ok('بصت في وشك وسكتت. حسّيت إنك تقيل عليها، ومشيت من غير حاجة.');
+          state.money += 5; state.family = clamp(state.family - 6); advance(1);
+          return ok('طلبت فلوس. أدتك ٥ جنيه وهي بتقول: "آخر مرة الشهر ده."'); } },
+        { label: 'أدخل أذاكر', run: () => { state.edu = clamp(state.edu + 3); advance(2); return ok('دخلت وقفلت الباب عليك وفتحت الكتاب.'); } },
+        { label: 'أسلم وأمشي', ghost: true },
+      ]);
+    }
+    if (t.kind === 'door') {
+      return say('', 'بيتكم', 'باب البيت مفتوح على السلم، وريحة الأكل واصلة للشارع.', [
+        { label: 'أنضّف الأوضة', run: () => { state.family = clamp(state.family + 4); state.health = clamp(state.health + 2); state.money += 2; advance(2);
+          return ok('لمّيت هدومك ومسحت الأرض ورتبت السرير. أمك شافت الأوضة وقالت: "إيه الحلاوة دي؟"'); } },
+        { label: 'أذاكر', run: () => { state.edu = clamp(state.edu + 6); advance(2); return ok('قعدت على المكتب لحد ما عينك بقت تقفل.'); } },
+        { label: 'أنام', run: () => { state.health = clamp(state.health + 10); state.hour = 7; state.day += 1; advance(0);
+          return ok('نمت بدري. صحيت على صوت أمك بتنده للفطار.'); } },
+        { label: 'أطلع', ghost: true },
+      ]);
+    }
+    if (t.kind === 'school') {
+      return say('', 'المدرسة', 'الجرس لسه ضارب، والعيال بتجري من البوابة.', [
+        { label: 'أدخل الفصل', run: () => { state.edu = clamp(state.edu + 5); state.rep = clamp(state.rep + 1); advance(3);
+          return ok('دخلت الفصل متأخر. المدرس بص لك وخلّاك تقف لحد آخر الحصة.'); } },
+        { label: 'أهرب مع الولاد', run: () => { state.rep = clamp(state.rep + 3); state.edu = clamp(state.edu - 3); state.family = clamp(state.family - 3); advance(3);
+          return ok('قعدتوا على الرصيف. ضحكوا كتير، بس ورق الغياب وصل البيت.'); } },
+        { label: 'أرجع', ghost: true },
+      ]);
+    }
+    if (t.kind === 'cafe') {
+      return say('القهوة', 'قهوة البلد', 'شيشة ودومينو وصوت مذيع في الراديو. حد نده: "اتفضل يا واد اقعد."', [
+        { label: 'شاي (١ جنيه)', cost: 1, run: () => { state.rep = clamp(state.rep + 3); state.health = clamp(state.health + 1); advance(1);
+          return ok('قعدت على الكرسي القصير وشربت الشاي على مرتين.'); } },
+        { label: 'أسمع حكايات الرجالة', run: () => { state.rep = clamp(state.rep + 2); state.edu = clamp(state.edu + 2); advance(2);
+          return ok('حكوا عن أيام زمان وعن الأسعار اللي بقت نار.'); } },
+        { label: 'أمشي', ghost: true },
+      ]);
+    }
+    if (t.kind === 'bike') {
+      if (state.hasBike) {
+        return say('ورشة عم فتحي', 'الورشة', 'العجلة بتاعتك واقفة بره الورشة، والكاوتش لسه جديد.', [
+          { label: 'أظبطها (٢ جنيه)', cost: 2, run: () => { state.health = clamp(state.health + 2); advance(1); return ok('نفخت الكاوتش وزيتت السلسلة. بقت تجري.'); } },
+          { label: 'أسوق شوية', run: () => { state.health = clamp(state.health + 5); state.rep = clamp(state.rep + 2); advance(2); return ok('لفّيت الشارع بالعجلة، والولاد بيجروا وراك.'); } },
+          { label: 'أمشي', ghost: true },
+        ]);
+      }
+      return say('ورشة عم فتحي', 'الورشة', 'عجلة قديمة مسنودة على الحيطة: "خدها بـ ٤٠ جنيه وأنا أظبطهالك."', [
+        { label: 'أشتري العجلة (٤٠ جنيه)', cost: 40, run: () => { state.hasBike = true; state.rep = clamp(state.rep + 6); advance(1);
+          return ok('دفعت ٤٠ جنيه. بقيت بعجلة، وبقيت تقطع الشارع أسرع من الأول.'); } },
+        { label: 'أبص عليها وأمشي', ghost: true },
+      ]);
+    }
+    if (t.kind === 'clutter') {
+      return say('', 'الرصيف', 'القطة قاعدة في الضل تحت الكراتين، بتبص عليك.', [
+        { label: 'ألعب معاها', run: () => { state.health = clamp(state.health + 1); state.rep = clamp(state.rep + 1); advance(1); return ok('خبطت الكرتونة، جريت ورا الخيط، ورجعت تنام تاني.'); } },
+        { label: 'أسيبها', ghost: true },
+      ]);
+    }
+    return null;
+  }
+
+  function act() {
+    if (scene) return;
+    const t = nearest();
+    if (t) openScene(t);
+  }
+
   function frame() {
-    const speed = 3.1;
-    player.moving = keys.left || keys.right;
+    const speed = state.hasBike ? 4.6 : 3.1;
+    player.moving = !scene && (keys.left || keys.right);
     if (player.moving) {
       const dx = keys.left ? -speed : speed;
       player.x += dx;
@@ -718,10 +965,17 @@
       player.walk *= 0.85;
     }
     player.x = Math.max(140, Math.min(WORLD - 140, player.x));
-    const target = Math.max(0, Math.min(WORLD - W, player.x - W * 0.42));
-    camX += (target - camX) * 0.16;
+    const look = scene && focusX != null ? focusX - W * 0.06 : player.x;
+    const target = Math.max(0, Math.min(WORLD - W, look - W * 0.42));
+    if (snapCam) { camX = target; snapCam = false; } else { camX += (target - camX) * 0.16; }
 
     ctx.clearRect(0, 0, W, H);
+    if (scene) {
+      ctx.save();
+      ctx.translate(W / 2, H * 0.52);
+      ctx.scale(1.08, 1.08);
+      ctx.translate(-W / 2, -H * 0.52 - H * 0.20);
+    }
     drawSky();
     drawFar();
     drawShops();
@@ -734,7 +988,11 @@
     drawPerson(W * 0.42, H * WALK_BASE, 'hero', player.walk, state.age);
     drawForeground();
 
-    const near = nearest();
+    drawTree();
+    drawSeasonTint();
+    if (scene) ctx.restore();
+
+    const near = scene ? null : nearest();
     const prompt = document.getElementById('prompt');
     const talk = document.getElementById('talk');
     if (near) {
@@ -749,10 +1007,14 @@
     } else {
       prompt.classList.remove('on'); talk.classList.remove('on');
     }
-    const ar = (n) => String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
     const ageWord = state.age <= 2 ? 'سنتين' : state.age <= 10 ? 'سنين' : 'سنة';
-    document.getElementById('age').textContent = ar(state.age) + ' ' + ageWord;
-    document.getElementById('money').textContent = ar(state.money) + ' جنيه';
+    document.getElementById('age').textContent = AR(state.age) + ' ' + ageWord;
+    document.getElementById('money').textContent = AR(state.money) + ' جنيه';
+    const h12 = state.hour < 12 ? state.hour : (state.hour - 12 || 12);
+    document.getElementById('time').textContent = 'يوم ' + AR(state.day) + ' · ' + AR(h12) + (state.hour < 12 ? ' ص' : ' م');
+    document.getElementById('stats').innerHTML =
+      '<span>صحة ' + AR(state.health) + '</span><span>تعليم ' + AR(state.edu) + '</span>' +
+      '<span>أسرة ' + AR(state.family) + '</span><span>سمعة ' + AR(state.rep) + '</span>';
 
     requestAnimationFrame(frame);
   }
@@ -765,9 +1027,12 @@
     el.addEventListener('pointerleave', () => { keys[key] = false; });
   };
   bind('left', 'left'); bind('right', 'right');
+  document.getElementById('talk').addEventListener('click', act);
   window.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = true;
     if (e.key === 'ArrowRight' || e.key === 'd') keys.right = true;
+    if (e.key === 'e' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); }
+    if (e.key === 'Escape') closeScene();
   });
   window.addEventListener('keyup', (e) => {
     if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = false;
@@ -779,6 +1044,19 @@
   if (mx) player.x = parseInt(mx[1], 10);
   const ma = location.hash.match(/age=(\d+)/);
   if (ma) state.age = parseInt(ma[1], 10);
+  const ms = location.hash.match(/scene=(\w+)/);
+  if (ms) {
+    const t = shops.find((p) => p.kind === ms[1] || p.who === ms[1]);
+    if (t) {
+      player.x = t.x; openScene(t);
+      const mc = location.hash.match(/click=(\d+)/);
+      if (mc) setTimeout(() => {
+        const b = document.querySelectorAll('#sceneOpts button')[parseInt(mc[1], 10)];
+        if (b) b.click();
+      }, 120);
+    }
+  }
+  window.onerror = (msg) => { document.title = 'ERR ' + msg; };
   if (location.hash.indexOf('walk') >= 0) { keys.right = true; }
   frame();
 })();
