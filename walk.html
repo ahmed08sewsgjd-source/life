@@ -347,29 +347,29 @@
     if (x < -260 || x > W + 260) return;
     const nearTop = H * SHOP_BASE, nearW = 210;
     const vpX = x + nearW * 0.5, vpY = H * FAR_BASE - 8;
-    // ground wedge
-    ctx.fillStyle = shade(C.road, -22);
+    ctx.fillStyle = 'rgba(26,18,13,0.62)';
     ctx.beginPath();
     ctx.moveTo(x, nearTop); ctx.lineTo(x + nearW, nearTop);
-    ctx.lineTo(vpX + 16, vpY); ctx.lineTo(vpX - 16, vpY);
+    ctx.lineTo(vpX + 18, vpY); ctx.lineTo(vpX - 18, vpY);
     ctx.closePath(); ctx.fill();
-    // side walls converging
-    ctx.fillStyle = shade(C.wallC, -34);
+    ctx.fillStyle = 'rgba(38,26,19,0.55)';
     ctx.beginPath();
-    ctx.moveTo(x, nearTop); ctx.lineTo(vpX - 16, vpY); ctx.lineTo(vpX - 16, vpY - 90); ctx.lineTo(x, nearTop - 150);
+    ctx.moveTo(x, nearTop); ctx.lineTo(vpX - 18, vpY);
+    ctx.lineTo(vpX - 18, vpY - 86); ctx.lineTo(x, nearTop - 128);
     ctx.closePath(); ctx.fill();
-    ctx.fillStyle = shade(C.wallB, -46);
+    ctx.fillStyle = 'rgba(20,14,10,0.62)';
     ctx.beginPath();
-    ctx.moveTo(x + nearW, nearTop); ctx.lineTo(vpX + 16, vpY); ctx.lineTo(vpX + 16, vpY - 90); ctx.lineTo(x + nearW, nearTop - 150);
+    ctx.moveTo(x + nearW, nearTop); ctx.lineTo(vpX + 18, vpY);
+    ctx.lineTo(vpX + 18, vpY - 86); ctx.lineTo(x + nearW, nearTop - 128);
     ctx.closePath(); ctx.fill();
-    // sunlit far wall closing the alley
-    ctx.fillStyle = shade(C.wallA, -10);
-    ctx.fillRect(vpX - 20, vpY - 96, 40, 96);
-    ctx.fillStyle = 'rgba(255,246,220,0.35)'; ctx.fillRect(vpX - 20, vpY - 96, 40, 6);
-    // a hanging lamp
-    ctx.fillStyle = C.ink;
-    ctx.fillRect(vpX - 1, vpY - 120, 2, 24);
-    ctx.beginPath(); ctx.arc(vpX, vpY - 96, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = shade(C.wallA, -6);
+    ctx.fillRect(vpX - 22, vpY - 92, 44, 92);
+    ctx.fillStyle = 'rgba(255,246,220,0.5)'; ctx.fillRect(vpX - 22, vpY - 92, 44, 5);
+    ctx.fillStyle = 'rgba(60,70,80,0.75)'; ctx.fillRect(vpX - 9, vpY - 74, 18, 22);
+    ctx.fillStyle = 'rgba(255,236,180,0.85)';
+    ctx.beginPath(); ctx.arc(vpX, vpY - 96, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,246,230,0.35)';
+    ctx.fillRect(x, nearTop - 3, nearW, 3);
   }
 
   // ---------------- props ----------------
